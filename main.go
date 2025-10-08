@@ -3,12 +3,21 @@ package main
 import (
 	"os"
 	"log"
+	"database/sql"
 	"net/http"
 
 	"github.com/joho/godotenv"
 	"github.com/go-chi/chi"
 	"github.com/go-chi/cors"
+
+	_ "github.com/lib/pq"
+
+	"github.com/shiazinho/go-rss-feed/internal/database"
 )
+
+type apiConfig struct {
+	DB *database.Queries
+}
 
 func main() {
 	err := godotenv.Load()
@@ -16,6 +25,14 @@ func main() {
 
 	port := os.Getenv("PORT")
 	if port == "" { log.Fatal("PORT is not found in the enviroment")}
+
+	db := os.Getenv("DB_URL")
+	if db == "" { log.Fatal("DB_URL is not found in the enviroment")}
+
+	conn, err := sql.Open("postgres", db)
+	if err != nil { log.Fatal("Can't connect to database: ", err) }
+
+	apiCfg := apiConfig{ DB: database.New(conn), }
 
 	router := chi.NewRouter()
 	router.Use(cors.Handler(cors.Options{
@@ -32,6 +49,12 @@ func main() {
 	v1Router := chi.NewRouter()
 	v1Router.Get("/healthz", handlerReadiness)
 	v1Router.Get("/err", handlerError)
+
+	v1Router.Post("/users", apiCfg.handlerCreateUser)
+	v1Router.Get("/users", apiCfg.middlewareAuth(apiCfg.handlerGetUser))
+
+	v1Router.Post("/feeds", apiCfg.middlewareAuth(apiCfg.handlerCreateFeed))
+	v1Router.Get("/feeds/user", apiCfg.handlerGetFeedByUserID)
 
 	router.Mount("/v1", v1Router)
 
