@@ -1,3 +1,19 @@
 .vscode/
+
+# built binaries
 go-rss-feed
+*.exe
+*.dll
+*.so
+*.dylib
+
+# test/coverage artifacts
+*.test
+*.out
+coverage.*
+
+# dependencies (pinned by go.mod + go.sum)
+vendor/
+
+# secrets
 .env
